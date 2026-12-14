@@ -188,6 +188,10 @@ the budget formulas and any form-submit triggers work exactly as before, and edi
   waits: the item joins a line that sends in the background (one at a time, retried on a weak signal); an item the
   server turns down shows at the top with "Put it back in the form". Photos are held in the page's memory only until
   sent, never saved on the phone.
+- Quick mode (14 Dec 2026, page only, forms.js `?v=6`): when a name logged before is picked, or "Same as last item" is
+  tapped, the form shrinks to the item name, Quantity, photos and any required question still blank (`shown()` and
+  `quickNote()` in forms.js). The filled-in answers are listed in a box with "Change something", which shows the whole
+  form again. Typing a name that is not on the list also shows the whole form. Nothing is sent differently.
 - Price match in the Hub (paused 20 Nov 2026): Code.gs ends with `PM_RULES`, `pmAsk_`, `pmResult_`, `priceTest` and
   `pmDiag`. Nothing calls them; they only run when someone picks them in the editor, and they never write to the Item
   Log. They stopped because the free Google AI key cannot use Google Search (error 429), so it cannot find live prices.

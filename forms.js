@@ -14,7 +14,7 @@
   var css = ".nf-sel{font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;min-height:48px;width:100%;box-sizing:border-box}" +
     ".nf-sec{display:grid;gap:14px;border:0;margin:0;padding:0}.nf-sec>legend{font-weight:800;font-size:18px;padding:0;margin-bottom:6px}" +
     ".nf-note{margin:0;font-size:15px}.nf-grid{display:grid;gap:10px}.nf-row{display:grid;gap:6px}.nf-row>b{font-weight:700;font-size:15px}" +
-    ".nf-other{margin-top:6px}.nf-photo img{display:block;width:100%;height:120px;object-fit:cover;border-radius:12px}.nf-pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px}.nf-q{padding:10px 12px;border-radius:12px;border:1px solid currentColor;margin:0 0 14px;line-height:1.45}.nf-q:empty{display:none}.nf-q p{margin:6px 0 0}.nf-q button,.nf-same{margin-top:6px;padding:8px 12px;border-radius:10px;border:1px solid currentColor;background:none;color:inherit;font:inherit;font-size:15px;cursor:pointer}.nf-pic button{width:100%;margin-top:4px;padding:8px;border-radius:10px;border:1px solid currentColor;background:none;color:inherit;font:inherit;font-size:14px;cursor:pointer}" +
+    ".nf-other{margin-top:6px}.nf-photo img{display:block;width:100%;height:120px;object-fit:cover;border-radius:12px}.nf-pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px}.nf-q{padding:10px 12px;border-radius:12px;border:1px solid currentColor;margin:0 0 14px;line-height:1.45}.nf-q:empty{display:none}.nf-q p{margin:6px 0 0}.nf-quick{padding:10px 12px;border-radius:12px;border:1px solid currentColor;margin:0 0 14px;line-height:1.45}.nf-q button,.nf-same,.nf-quick button{margin-top:6px;padding:8px 12px;border-radius:10px;border:1px solid currentColor;background:none;color:inherit;font:inherit;font-size:15px;cursor:pointer}.nf-pic button{width:100%;margin-top:4px;padding:8px;border-radius:10px;border:1px solid currentColor;background:none;color:inherit;font:inherit;font-size:14px;cursor:pointer}" +
     ".nf-req{color:var(--muted);font-weight:400;font-size:14px}.vs-field input[type=date],.vs-field input[type=time],.vs-field input[type=number]{font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;min-height:48px;width:100%;box-sizing:border-box}";
   if (!document.getElementById("nf-css")) { var st = document.createElement("style"); st.id = "nf-css"; st.textContent = css; document.head.appendChild(st); }
 
@@ -65,7 +65,7 @@
   /* opts: load() -> Promise(def), send(answers, photos (a list), website, event) -> Promise({done}), team (bool), onDone(),
      keep (a name: pickup, sorted by, location and event stay for the next entry on this phone for 12 hours). */
   function mount(root, opts) {
-    var id = "nf" + (++uid), D = null, A = {}, photos = [], sending = false, MAXP = 10, EV = "", pkOther = false, kept = false, LAST = null, Q = [], qBusy = false, qFail = [], qDone = 0;
+    var id = "nf" + (++uid), D = null, A = {}, photos = [], sending = false, MAXP = 10, EV = "", pkOther = false, kept = false, LAST = null, Q = [], qBusy = false, qFail = [], qDone = 0, QUICK = false;
     root.innerHTML = '<div class="vs"><p class="vs-lead">Loading...</p></div>';
     opts.load().then(function (d) { D = d; prefill(); draw(); }, function () {
       root.innerHTML = '<div class="vs"><p class="vs-lead">This form could not load right now. Check your connection and try again.</p>' +
@@ -168,17 +168,37 @@
       }
       return "";
     }
+    /* Sort an item, quick mode (14 Dec 2026): an item name logged before (or "Same as last item") fills in the rest, so the
+       form shrinks to the name, how many, photos and anything required that is still blank. "Change something" shows it all. */
+    function shown(q) {
+      if (!QUICK) return true;
+      if (q.id === qid(/^item description$/i) || /^quantity$/i.test(q.title) || q.type === "photo") return true;
+      return q.req && q.type !== "note" && empty(A[q.id]);
+    }
+    function quickNote(p) {
+      if (!QUICK) return "";
+      var bits = [];
+      p.forEach(function (si) { D.sections[si].items.forEach(function (q) {
+        if (shown(q) || q.type === "note" || empty(A[q.id])) return;
+        var v = A[q.id]; if (/pickup id/i.test(q.title) && D.pickupLabels && D.pickupLabels[v]) v = D.pickupLabels[v];
+        bits.push(esc(q.title) + ": " + esc(Array.isArray(v) ? v.join(", ") : String(v).replace(/^[^—]+ — /, "")));
+      }); });
+      return '<div class="nf-quick"><b>Logged before, so the rest is filled in.</b> Put how many and a photo, then Send.' +
+        (bits.length ? "<br><small>" + bits.join(". ") + ".</small>" : "") + '<br><button type="button" data-full>Change something</button></div>';
+    }
     function draw() {
       if (D.unsupported && D.url) {
         root.innerHTML = '<div class="vs"><h3 class="vs-h">' + esc(D.title) + '</h3><p class="vs-note">This form has a question the app cannot show yet.</p><a class="vs-btn" href="' + esc(D.url) + '" target="_blank" rel="noopener">Open the form</a></div>';
         return;
       }
       var p = path(D, A, true);
-      root.innerHTML = '<form class="vs" novalidate>' + (opts.hideTitle || !(opts.title || D.title) ? "" : '<h3 class="vs-h">' + esc(opts.title || D.title) + "</h3>") + (D.help ? '<p class="vs-note">' + rich(D.help) + "</p>" : "") + (opts.keep ? '<div class="nf-q" aria-live="polite"></div>' : "") + (opts.keep && LAST && !A[qid(/^item description$/i)] ? '<button type="button" class="nf-same" data-same>Same as last item' + (LAST[qid(/^item description$/i)] ? ": " + esc(LAST[qid(/^item description$/i)]) : "") + "</button>" : "") + (kept ? '<p class="vs-note"><b>Kept from your last item:</b> the pickup, who sorted, the location and the event. Change any that are different for this one.</p>' : "") +
+      root.innerHTML = '<form class="vs" novalidate>' + (opts.hideTitle || !(opts.title || D.title) ? "" : '<h3 class="vs-h">' + esc(opts.title || D.title) + "</h3>") + (D.help ? '<p class="vs-note">' + rich(D.help) + "</p>" : "") + (opts.keep ? '<div class="nf-q" aria-live="polite"></div>' : "") + (opts.keep && LAST && !A[qid(/^item description$/i)] ? '<button type="button" class="nf-same" data-same>Same as last item' + (LAST[qid(/^item description$/i)] ? ": " + esc(LAST[qid(/^item description$/i)]) : "") + "</button>" : "") + (kept && !QUICK ? '<p class="vs-note"><b>Kept from your last item:</b> the pickup, who sorted, the location and the event. Change any that are different for this one.</p>' : "") +
         '<input class="vs-hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+        quickNote(p) +
         p.map(function (si) {
-          var s = D.sections[si];
-          return '<fieldset class="nf-sec">' + (s.title ? "<legend>" + esc(s.title) + "</legend>" : "") + (s.help ? '<p class="vs-note">' + rich(s.help) + "</p>" : "") + s.items.map(field).join("") + "</fieldset>";
+          var s = D.sections[si], its = s.items.filter(shown);
+          if (!its.length) return "";
+          return '<fieldset class="nf-sec">' + (s.title && !QUICK ? "<legend>" + esc(s.title) + "</legend>" : "") + (s.help && !QUICK ? '<p class="vs-note">' + rich(s.help) + "</p>" : "") + its.map(field).join("") + "</fieldset>";
         }).join("") +
         '<p class="vs-err" role="alert" aria-live="assertive"></p><button type="submit" class="vs-btn">Send</button></form>';
       var form = root.querySelector("form");
@@ -192,11 +212,12 @@
         if (t.dataset && t.dataset.q && D.past && t.dataset.q === qid(/^item description$/i)) {
           var hit = D.past.filter(function (x) { return x[0].toLowerCase() === t.value.trim().toLowerCase(); })[0];
           if (hit) {
-            setT(/^category$/i, hit[1]); setT(/^subcategory$/i, hit[2]); setT(/^unit$/i, hit[3]);
+            setT(/^category$/i, hit[1]); setT(/^subcategory$/i, hit[2]); setT(/^unit$/i, hit[3]); QUICK = true;
             // Redraw after the field lets go of focus, or the browser trips over the box being replaced.
             setTimeout(function () { redraw(); var qn = root.querySelector('[data-q="' + qid(/^quantity$/i) + '"]'); if (qn) qn.focus(); }, 0);
             return;
           }
+          if (QUICK) { QUICK = false; redraw(); return; }
         }
         if (t.dataset && t.dataset.pk) {
           var inp = root.querySelector('[data-q="' + t.dataset.pk + '"]');
@@ -222,19 +243,20 @@
       });
       form.addEventListener("submit", submit);
       form.addEventListener("click", function (e) {
-        var b = e.target.closest && e.target.closest("[data-pr],[data-same],[data-qf]"); if (!b) return;
+        var b = e.target.closest && e.target.closest("[data-pr],[data-same],[data-qf],[data-full]"); if (!b) return;
         if (b.dataset.pr != null) { photos.splice(+b.dataset.pr, 1); redraw(); return; }
+        if (b.dataset.full != null) { read(); QUICK = false; redraw(); return; }
         if (b.dataset.same != null) {
           // Same as last item: everything but the count, the expiry date, notes and photos.
           Object.keys(LAST || {}).forEach(function (k) { A[k] = LAST[k]; });
           [/^quantity$/i, /^items per unit$/i, /expiry/i, /^notes$/i].forEach(function (re) { var k = qid(re); if (k) delete A[k]; });
-          photos = []; redraw();
+          photos = []; QUICK = true; redraw();
           var qn = root.querySelector('[data-q="' + qid(/^quantity$/i) + '"]'); if (qn) qn.focus();
           return;
         }
         // A failed item goes back into the form to fix and send again.
         var j = qFail.splice(+b.dataset.qf, 1)[0]; if (!j) return;
-        A = j.A; photos = j.photos; EV = j.ev; draw(); qShow(); root.scrollIntoView({ block: "start" });
+        A = j.A; photos = j.photos; EV = j.ev; QUICK = false; draw(); qShow(); root.scrollIntoView({ block: "start" });
       });
       qShow();
     }
@@ -264,7 +286,7 @@
     function queueSend(send) {
       Q.push({ send: send, photos: photos.slice(), ev: EV, A: JSON.parse(JSON.stringify(A)), tries: 0, name: A[qid(/^item description$/i)] || "Item" });
       keepSave();
-      A = {}; photos = []; pkOther = false; prefill(); draw();
+      A = {}; photos = []; pkOther = false; QUICK = false; prefill(); draw();
       root.scrollIntoView({ block: "start" });
       qRun();
     }
