@@ -4231,7 +4231,7 @@ function openRestock(row) {
     <h3 id="sheetTitle">${esc(it.desc)}</h3>
     <p class="vs-note" style="margin:0">${it.out ? "Given out " + esc(shortDate(it.out)) + ". " : ""}The new ones keep the same price and photos.</p>
     <form class="vs" id="rsF" novalidate>
-      <label class="vs-field"><span>How many came in?</span>${plain ? "" : `<small>Counted in ${esc(u)}, the same way this item was logged before.</small>`}<input type="text" inputmode="numeric" name="n" maxlength="6" autocomplete="off"></label>
+      <label class="vs-field"><span>${plain ? "How many came in?" : `How many ${esc(u)}${/s$/.test(u) ? "" : (/(x|ch|sh)$/.test(u) ? "es" : "s")} came in?`}</span>${plain ? "" : `<small>Count each ${esc(u)}, not what is inside it. This item is logged by the ${esc(u)}, so 3 ${esc(u)}${/s$/.test(u) ? "" : (/(x|ch|sh)$/.test(u) ? "es" : "s")} = 3.</small>`}<input type="text" inputmode="numeric" name="n" maxlength="6" autocomplete="off"></label>
       <label class="vs-field"><span>Where is it stored?</span>${sel("loc", "Where it is stored", locs.map(l => [l, l]))}</label>
       <label class="vs-field"><span>Which pickup did it come in on?</span>${pks.length ? sel("pk", "Pickup", pks.map(p => [p.id, p.label || `${p.donor || "Pickup"}, ${shortDate(p.date)}`])) : `<small>No pickups on the log yet. Log the pickup first.</small>`}</label>
       <label class="vs-field"><span>Expiry date, if it has one</span><small>Read it off the new boxes. Leave it blank if there is none.</small><input type="date" name="exp"></label>
@@ -5616,7 +5616,7 @@ function vWireOrient(box) {
 /* Self-update: when a newer Hub is published, open pages switch to it on their own.
    It waits until nothing is saving and no task is open, so no tap or typing is lost. */
 (function () {
-  var BUILD = "20261214160000";
+  var BUILD = "20261215103000";
   function idle() {
     try {
       if (typeof wqRunning !== "undefined" && (wqRunning || (wq && wq.length))) return false;
