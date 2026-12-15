@@ -65,7 +65,7 @@
   /* opts: load() -> Promise(def), send(answers, photos (a list), website, event) -> Promise({done}), team (bool), onDone(),
      keep (a name: pickup, sorted by, location and event stay for the next entry on this phone for 12 hours). */
   function mount(root, opts) {
-    var id = "nf" + (++uid), D = null, A = {}, photos = [], sending = false, MAXP = 10, EV = "", pkOther = false, kept = false, LAST = null, Q = [], qBusy = false, qFail = [], qDone = 0, QUICK = false;
+    var id = "nf" + (++uid), D = null, A = {}, photos = [], sending = false, MAXP = 10, EV = "", pkOther = false, kept = false, LAST = null, Q = [], qBusy = false, qFail = [], qDone = 0, QUICK = false, labelAsked = false;
     root.innerHTML = '<div class="vs"><p class="vs-lead">Loading...</p></div>';
     opts.load().then(function (d) { D = d; prefill(); draw(); }, function () {
       root.innerHTML = '<div class="vs"><p class="vs-lead">This form could not load right now. Check your connection and try again.</p>' +
@@ -162,7 +162,7 @@
           }).join("") + "</div></div>";
         case "photo":
           // Up to 10 photos, like the Google Form. Each can be taken out again.
-          return '<div class="vs-field nf-photo">' + lab + (photos.length ? '<div class="nf-pics">' + photos.map(function (ph, i) { return '<div class="nf-pic"><img src="' + ph + '" alt="Photo ' + (i + 1) + '"><button type="button" data-pr="' + i + '">Remove</button></div>'; }).join("") + "</div>" : "") +
+          return '<div class="vs-field nf-photo">' + lab + (opts.labelPhoto ? "<small>Two photos of this same item: the front, and its label with the barcode and the size or count.</small>" : "") + (photos.length ? '<div class="nf-pics">' + photos.map(function (ph, i) { return '<div class="nf-pic"><img src="' + ph + '" alt="Photo ' + (i + 1) + '"><button type="button" data-pr="' + i + '">Remove</button></div>'; }).join("") + "</div>" : "") +
             (photos.length < MAXP ? '<label class="vs-btn ghost" style="text-align:center;margin-top:8px">' + (photos.length ? "Add another photo" : "Take or choose photos") +
             '<input type="file" accept="image/*" multiple data-qp="' + q.id + '" hidden></label>' : '<small>That is the most photos one item can have (' + MAXP + ').</small>') + "</div>";
       }
@@ -286,7 +286,7 @@
     function queueSend(send) {
       Q.push({ send: send, photos: photos.slice(), ev: EV, A: JSON.parse(JSON.stringify(A)), tries: 0, name: A[qid(/^item description$/i)] || "Item" });
       keepSave();
-      A = {}; photos = []; pkOther = false; QUICK = false; prefill(); draw();
+      A = {}; photos = []; pkOther = false; QUICK = false; labelAsked = false; prefill(); draw();
       root.scrollIntoView({ block: "start" });
       qRun();
     }
@@ -328,6 +328,14 @@
         err.textContent = miss.type === "photo" ? "Add a photo." : 'Answer "' + miss.title + '".';
         var el = root.querySelector('[data-pk="' + miss.id + '"],[data-q="' + miss.id + '"],[data-qr="' + miss.id + '"] input,[data-qc="' + miss.id + '"] input,[data-qg="' + miss.id + '"] input,[data-qp="' + miss.id + '"]');
         if (el) { (el.type === "file" ? el.parentNode : el).scrollIntoView({ behavior: "smooth", block: "center" }); try { el.focus({ preventScroll: true }); } catch (e) {} }
+        return;
+      }
+      /* Sort an item (15 Dec 2026): a photo of the label (barcode, size or count) lets the price match find the exact item,
+         which is what makes its value usable in grant applications. Asked once for new items; Send again goes without it. */
+      if (opts.labelPhoto && !QUICK && !labelAsked && photos.length < 2 && /^new/i.test(String(A[qid(/^condition$/i)] || ""))) {
+        labelAsked = true;
+        err.textContent = "Add one more photo: the label on this same item, with the barcode and the size or count. No label on it? Tap Send again.";
+        var pl = root.querySelector(".nf-photo"); if (pl) pl.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
       // Only the questions on the path go to the form.

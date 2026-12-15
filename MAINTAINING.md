@@ -85,6 +85,11 @@ Leadership tab (`liveLeaders_`, including the sentences under each goal) and the
 
 - Households, people, ZIP codes: guest rows on "Form Responses 1" in the Needs sheet (the tablet form
   and the typed-in paper sign-ins), counted by the Event date column, plus the Hub's CheckIns tab.
+- Household size at check-in (15 Dec 2026): Check in a guest needs a number or "Won't say" (sent as a blank size, so
+  nobody is turned away). Enter from paper warns once about filled rows with no size before saving them. A blank size
+  counts as 1 person and the rest of that home is only an internal estimate, so asking every time keeps people counts
+  usable in applications. The printable sheet is `hub/sign-in-sheet.pdf` (made from a script outside the repository;
+  remake it if the columns change), linked from Enter from paper.
   Counting starts at `COUNT_FROM` (2026-10-08).
 - Volunteers: volunteer rows on the same sheet and the Hub's VolunteerHours tab, or the "Volunteers by
   event" tab of the Hub sheet when nobody checked them in.
@@ -192,6 +197,11 @@ the budget formulas and any form-submit triggers work exactly as before, and edi
   tapped, the form shrinks to the item name, Quantity, photos and any required question still blank (`shown()` and
   `quickNote()` in forms.js). The filled-in answers are listed in a box with "Change something", which shows the whole
   form again. Typing a name that is not on the list also shows the whole form. Nothing is sent differently.
+- Label photo (15 Dec 2026, forms.js `?v=7`, `labelPhoto` set by the Hub for Sort an item only): the photo question asks
+  for two photos of the same item, the front and its label (barcode, size or count). Sending a new item with fewer than
+  two photos asks once for the label photo; Send again goes without it, because some items have no label. Quick mode and
+  used items are not asked. Why: the label is what lets the price match find the exact item, and only exact matches can
+  go in grant applications.
 - Price match in the Hub (paused 20 Nov 2026): Code.gs ends with `PM_RULES`, `pmAsk_`, `pmResult_`, `priceTest` and
   `pmDiag`. Nothing calls them; they only run when someone picks them in the editor, and they never write to the Item
   Log. They stopped because the free Google AI key cannot use Google Search (error 429), so it cannot find live prices.

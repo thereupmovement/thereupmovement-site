@@ -868,7 +868,7 @@ body:not(.ready) main, body:not(.ready) .tabs{visibility:hidden}
 .civstate{font-size:13px;opacity:.75}
 .formgrid{display:grid;gap:10px;margin:10px 0}
 .aprob{border-left:4px solid var(--red,#8E2A2A);margin-bottom:14px}
-.cihl{display:block;font-weight:700;margin-bottom:6px}.cihh{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.cihh .chip{min-height:48px;font-size:18px;font-weight:800;justify-content:center}.cinudge{margin:8px 0 0;font-weight:700;color:var(--ink)}
+.cihl{display:block;font-weight:700;margin-bottom:6px}.cihh{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.cihh .chip{min-height:48px;font-size:18px;font-weight:800;justify-content:center}.cinudge{margin:8px 0 0;font-weight:700;color:var(--ink)}.cihh [data-hh="none"]{grid-column:1/-1;font-size:16px}
 .formgrid label{display:block;font-size:13px;opacity:.85}
 .formgrid input{display:block;width:100%;font:inherit;padding:10px;border-radius:8px;border:1px solid #555;background:#1c1918;color:#f1edea;min-height:44px;margin-top:4px}
 
@@ -1745,7 +1745,7 @@ function openNF(name, f) {
     ${pub ? `<div class="btns" style="margin-top:0"><button class="btn ghost" type="button" id="copyLink">Copy the link to send</button></div><p class="small" id="copyNote" style="overflow-wrap:anywhere;margin:0">${esc(link)}</p>` : ""}
     <div id="nfbox" style="margin-top:12px"></div>
     <div class="btns"><button class="btn ghost" type="button" data-close>Close</button></div>`);
-  window.ReUpForms.mount($("nfbox"), { team: true, hideTitle: true, fallback: f.url, load: () => run("formDefTeam", KEY, name), send: (a, photo, web, ev) => run("formSendTeam", KEY, name, a, photo, ev || null), keep: name === "sort" ? "nfKeep_sort" : "" });
+  window.ReUpForms.mount($("nfbox"), { team: true, hideTitle: true, fallback: f.url, load: () => run("formDefTeam", KEY, name), send: (a, photo, web, ev) => run("formSendTeam", KEY, name, a, photo, ev || null), keep: name === "sort" ? "nfKeep_sort" : "", labelPhoto: name === "sort" });
   const c = $("copyLink");
   if (c) c.addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(link); c.textContent = "Copied"; }
@@ -4621,24 +4621,24 @@ async function ciLoadCount() {
 }
 function ciOpenGuestSheet() {
   openSheet(`<div class="k">Check-in</div><h3 id="sheetTitle">New guest</h3>
-    <p class="lead">Ask how many live in their home. Everything is optional, and nobody is turned away.</p>
+    <p class="lead">Ask how many live in their home and tap the number. Name and ZIP are optional. Nobody is turned away.</p>
     <form id="ciForm" class="formgrid">
-      <div><span class="cihl" id="ciHHl">How many live in their home?</span><div class="cihh" role="group" aria-labelledby="ciHHl">${["1", "2", "3", "4", "5", "6", "7", "8", "9", "10+"].map(n => `<button type="button" class="chip" data-hh="${n === "10+" ? 10 : n}" aria-pressed="false">${n}</button>`).join("")}</div>
-        <input id="ciHH" type="hidden"><p class="small cinudge" id="ciNudge" hidden>Ask how many live in their home, then tap the number. To check them in without it, tap Check in again.</p></div>
+      <div><span class="cihl" id="ciHHl">How many live in their home?</span><div class="cihh" role="group" aria-labelledby="ciHHl">${["1", "2", "3", "4", "5", "6", "7", "8", "9", "10+"].map(n => `<button type="button" class="chip" data-hh="${n === "10+" ? 10 : n}" aria-pressed="false">${n}</button>`).join("")}<button type="button" class="chip" data-hh="none" aria-pressed="false">Won't say</button></div>
+        <input id="ciHH" type="hidden"><p class="small cinudge" id="ciNudge" hidden>Ask how many live in their home, then tap the number. If they won't say, tap Won't say.</p></div>
       <label>First name (optional)<input id="ciFirst" type="text" autocomplete="off"></label>
       <label>ZIP (optional)<input id="ciZip" type="text" inputmode="numeric" maxlength="5"></label>
       <button class="btn" type="submit">Check in</button>
     </form>`);
-  let asked = false;
   $("ciForm").querySelectorAll("[data-hh]").forEach(b => b.addEventListener("click", () => {
     $("ciForm").querySelectorAll("[data-hh]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
     $("ciHH").value = b.dataset.hh; $("ciNudge").hidden = true;
   }));
   $("ciForm").addEventListener("submit", e => {
     e.preventDefault();
-    // One reminder to ask the household size; a second tap checks them in anyway (nobody is turned away).
-    if (!$("ciHH").value && !asked) { asked = true; $("ciNudge").hidden = false; return; }
-    const payload = { event: CI_EVENT, firstName: $("ciFirst").value.trim(), householdSize: $("ciHH").value.trim(), zip: $("ciZip").value.trim(), clientId: ciNewId() };
+    // Household size is required (15 Dec 2026): a missing size counts as 1 person and the rest of that home is only an
+    // estimate, never usable in grant applications. "Won't say" is still a choice, so nobody is turned away.
+    if (!$("ciHH").value) { $("ciNudge").hidden = false; return; }
+    const payload = { event: CI_EVENT, firstName: $("ciFirst").value.trim(), householdSize: $("ciHH").value === "none" ? "" : $("ciHH").value, zip: $("ciZip").value.trim(), clientId: ciNewId() };
     sheet.close();
     if (CI_COUNT != null) { CI_COUNT++; const el = $("ciCountNum"); if (el) el.textContent = CI_COUNT; }
     toast("Checked in.");
@@ -4649,6 +4649,7 @@ function ciOpenGuestSheet() {
 function ciOpenPaperSheet() {
   openSheet(`<div class="k">Check-in</div><h3 id="sheetTitle">Enter from paper sign-in</h3>
     <p class="lead">One row per guest who signed in on paper. Add as many as you need, then save them all at once.</p>
+    <a class="tbtn ghost" href="sign-in-sheet.pdf" target="_blank" rel="noopener" style="display:block;text-align:center;margin-bottom:12px;text-decoration:none">Print a paper sign-in sheet</a>
     <div id="ciPaperRows"></div>
     <button class="tbtn" type="button" id="ciPaperAdd">Add a row</button>
     <button class="btn" type="button" id="ciPaperSave" style="margin-top:10px">Save all</button>`);
@@ -4661,11 +4662,15 @@ function ciOpenPaperSheet() {
   }
   addRow();
   $("ciPaperAdd").addEventListener("click", addRow);
+  let warned = false;
   $("ciPaperSave").addEventListener("click", async () => {
     const entries = rows.map((_, i) => ({ event: CI_EVENT,
       firstName: (document.querySelector(`[data-pf="${i}"]`) || {}).value || "",
       householdSize: (document.querySelector(`[data-ph="${i}"]`) || {}).value || "",
       zip: (document.querySelector(`[data-pz="${i}"]`) || {}).value || "" }));
+    // A blank household size makes that home an estimate, so check the paper once before saving it blank.
+    const blank = entries.filter(x => (x.firstName.trim() || x.zip.trim()) && !String(x.householdSize).trim()).length;
+    if (blank && !warned) { warned = true; toast(blank + (blank === 1 ? " row has" : " rows have") + " no household size. Check the paper, then tap Save all again."); return; }
     try { await run("ciPaperBackup", KEY, entries); sheet.close(); toast("Saved " + entries.length + " from paper."); ciLoadCount(); }
     catch (e) { toast("Couldn't save. Try again when you have signal."); }
   });
@@ -5616,7 +5621,7 @@ function vWireOrient(box) {
 /* Self-update: when a newer Hub is published, open pages switch to it on their own.
    It waits until nothing is saving and no task is open, so no tap or typing is lost. */
 (function () {
-  var BUILD = "20261215103000";
+  var BUILD = "20261215110000";
   function idle() {
     try {
       if (typeof wqRunning !== "undefined" && (wqRunning || (wq && wq.length))) return false;
@@ -5648,6 +5653,6 @@ function vWireOrient(box) {
   document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
 })();
 </script>
-<script src="../forms.js?v=6"></script>
+<script src="../forms.js?v=7"></script>
 </body>
 </html>
