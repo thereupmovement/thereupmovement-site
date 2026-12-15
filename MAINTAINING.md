@@ -202,6 +202,11 @@ the budget formulas and any form-submit triggers work exactly as before, and edi
   two photos asks once for the label photo; Send again goes without it, because some items have no label. Quick mode and
   used items are not asked. Why: the label is what lets the price match find the exact item, and only exact matches can
   go in grant applications.
+- Barcode box (15 Dec 2026, forms.js `?v=8`, Sort an item only): an optional Barcode box under the photos. Phones that
+  can read barcodes (Chrome on Android) fill it from the photos; others type it. It is saved into the Notes answer as
+  "Barcode: 012345678905", so the Google Form and Item Log columns do not change. Price check reads it and offers
+  "Search the barcode, all stores". A free barcode database (UPCitemdb) was tried for prices and dropped: it did not
+  know our test barcodes and its store prices were years old, so they do not count as live.
 - Price check (15 Dec 2026, server version 83): Ops, Price check, shows one item at a time, highest value first,
   built live from the Item Log: rows whose Application use is comparable, not valued, I3 rate, holding figure or blank,
   new, not food rescue, not answered No. Rows of the same product are one item (same Amazon sticker code X00..., or the
