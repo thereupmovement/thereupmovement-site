@@ -202,14 +202,18 @@ the budget formulas and any form-submit triggers work exactly as before, and edi
   two photos asks once for the label photo; Send again goes without it, because some items have no label. Quick mode and
   used items are not asked. Why: the label is what lets the price match find the exact item, and only exact matches can
   go in grant applications.
-- Price check (15 Dec 2026, server version 82): Ops, Price check, shows one item at a time from the sheet
-  "ReUp - 2026 Price Check (exact items)" (same Drive folder as the Budget), highest value first: its photos, a Search
-  Amazon button, "Is it the exact same item?" Yes or No, the price and the listing link. Why: goods priced against a
-  similar item stay Estimated and can't go in grant applications, and Amazon can only be checked by a person. A Yes
-  writes the price, the link, a dated line in "How was this priced" and Application use = Yes onto each Item Log row of
-  that item (pcSave in Code.gs); a No only records the answer. Rows are matched by the Amazon sticker code (X00...) or
-  the same name, and a row that no longer matches is left alone. Run `pcSelfTest` in the editor to check the list
-  still lines up with the Item Log. The list was built once, on 15 Dec 2026; new rows are not added to it.
+- Price check (15 Dec 2026, server version 83): Ops, Price check, shows one item at a time, highest value first,
+  built live from the Item Log: rows whose Application use is comparable, not valued, I3 rate, holding figure or blank,
+  new, not food rescue, not answered No. Rows of the same product are one item (same Amazon sticker code X00..., or the
+  same name and unit). It shows the photos, what was read off the photo before, and up to three search buttons: Amazon
+  for sticker items, the store named as exclusive in the notes (Macy's and others), the barcode, and Google Shopping.
+  Why: goods priced against a similar item stay Estimated and can't go in grant applications. A Yes writes the price,
+  the link, a dated "Exact price match" line and Application use = Yes onto every row of that item (pcSave in Code.gs);
+  a No adds "Price check: no exact match found", so it leaves the list. Reuse is automatic: each time Price check opens,
+  an item priced exactly in the last 30 days (PC_REUSE_DAYS) prices new rows of the same item and unit, with a line
+  naming the row it came from. There is no timed trigger, so the web app needs no extra permission. Run `pcSelfTest`
+  in the editor to check the list. The sheet "ReUp - 2026 Price Check (exact items)" was the first version and is no
+  longer read.
 - Price match in the Hub (paused 20 Nov 2026): Code.gs ends with `PM_RULES`, `pmAsk_`, `pmResult_`, `priceTest` and
   `pmDiag`. Nothing calls them; they only run when someone picks them in the editor, and they never write to the Item
   Log. They stopped because the free Google AI key cannot use Google Search (error 429), so it cannot find live prices.

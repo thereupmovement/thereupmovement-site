@@ -868,7 +868,7 @@ body:not(.ready) main, body:not(.ready) .tabs{visibility:hidden}
 .civstate{font-size:13px;opacity:.75}
 .formgrid{display:grid;gap:10px;margin:10px 0}
 .aprob{border-left:4px solid var(--red,#8E2A2A);margin-bottom:14px}
-.cihl{display:block;font-weight:700;margin-bottom:6px}.cihh{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.cihh .chip{min-height:48px;font-size:18px;font-weight:800;justify-content:center}.cinudge{margin:8px 0 0;font-weight:700;color:var(--ink)}.cihh [data-hh="none"]{grid-column:1/-1;font-size:16px}.pcpics{display:grid;gap:8px}.pcpic{min-height:80px;border:1px solid var(--line);border-radius:12px;display:grid;place-items:center;overflow:hidden}.pcpic span{font-size:14px;color:var(--muted)}.pcpic img{display:block;width:100%;height:auto}
+.cihl{display:block;font-weight:700;margin-bottom:6px}.cihh{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.cihh .chip{min-height:48px;font-size:18px;font-weight:800;justify-content:center}.cinudge{margin:8px 0 0;font-weight:700;color:var(--ink)}.cihh [data-hh="none"]{grid-column:1/-1;font-size:16px}.pcpics{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.pcpic{font:inherit;padding:0;background:var(--surface);color:var(--ink);min-height:120px;border:1px solid var(--line);border-radius:12px;display:grid;place-items:center;overflow:hidden;cursor:zoom-in}.pcpic.big{grid-column:1/-1;cursor:zoom-out}.pcpic span{font-size:14px;color:var(--muted)}.pcpic img{display:block;width:100%;height:auto;max-height:170px;object-fit:cover}.pcpic.big img{max-height:none;object-fit:contain}.pclinks{display:grid;gap:8px;margin:12px 0}.pclinks a{text-align:center;text-decoration:none}.pcpaste{display:flex;gap:8px}.pcpaste input{flex:1;min-width:0}.pcpaste .btn{flex:0 0 auto;width:auto;padding-left:16px;padding-right:16px}
 .formgrid label{display:block;font-size:13px;opacity:.85}
 .formgrid input{display:block;width:100%;font:inherit;padding:10px;border-radius:8px;border:1px solid #555;background:#1c1918;color:#f1edea;min-height:44px;margin-top:4px}
 
@@ -4133,17 +4133,19 @@ function opsActions() {
     </div>`;
 }
 /* ============ Price check (15 Dec 2026) ============
-   Closing out 2026: goods given out this year that were priced against a similar item can't go in grant applications.
-   One item at a time, highest value first: look at the photos, search Amazon, and say whether it is the exact same item.
-   A Yes writes the exact price into the Item Log (pcNext, pcPhoto, pcSave in the ReUp Hub Apps Script). The list is the
-   "ReUp - 2026 Price Check (exact items)" sheet. Skipped items come back next time the Hub opens. */
+   Goods priced against a similar item can't go in grant applications. One item at a time, highest value first: look at
+   the photos, search the right store, and say whether it is the exact same item. A Yes writes the exact price into the
+   Item Log (pcNext, pcPhoto, pcSave in the ReUp Hub Apps Script). The list is built live from the Item Log, so new items
+   show up on their own, and an item priced in the last 30 days prices new rows of the same item by itself.
+   Skipped items come back next time the Hub opens. */
 let pcSkip = [];
 async function openPriceCheck() {
   openSheet(`<div class="k">Price check</div><h3 id="sheetTitle">Loading the next item...</h3>`);
   let r;
   try { r = await run("pcNext", KEY, TOK, pcSkip); }
   catch (x) { if (isAuth(x)) { sheet.close(); relock(); return; } $("sheetTitle").textContent = "Couldn't load. Check your connection and try again."; return; }
-  const tally = `${r.yes} exact match${r.yes === 1 ? "" : "es"} so far${r.yesVal ? `, $${r.yesVal.toLocaleString()} now documented` : ""}. ${r.left} to go.`;
+  if (r.reused) toast(`${r.reused} new item${r.reused === 1 ? " was" : "s were"} priced on their own from checks in the last 30 days.`);
+  const tally = `${r.left.toLocaleString()} item${r.left === 1 ? "" : "s"} still estimated, about $${(r.leftVal || 0).toLocaleString()}.`;
   if (!r.item) {
     openSheet(`<div class="k">Price check</div><h3 id="sheetTitle">${r.left ? "That's all for now" : "All checked"}</h3><p class="lead">${esc(tally)}</p>
       ${pcSkip.length ? `<button class="btn" type="button" id="pcAgain">Go back to the ones I skipped</button>` : ""}<button class="btn ghost" type="button" data-close style="margin-top:10px">Close</button>`);
@@ -4151,27 +4153,30 @@ async function openPriceCheck() {
     return;
   }
   const it = r.item, u = it.unit || "Each", one = /^each$/i.test(u) ? "one" : "the " + u.toLowerCase();
-  openSheet(`<div class="k">Price check &middot; item ${it.check}</div><h3 id="sheetTitle">${esc(it.desc)}</h3>
-    <p class="vs-note" style="margin:0 0 10px">Logged as: <b>${esc(u)}</b>${it.code ? ` &middot; Sticker code: <b>${esc(it.code)}</b>` : ""} &middot; About $${Math.round(it.value).toLocaleString()} now, as an estimate</p>
-    <div class="pcpics">${it.photos ? Array.from({ length: it.photos }, (_, i) => `<div class="pcpic" data-pcph="${i}"><span>Loading photo...</span></div>`).join("") : `<p class="small">No photo on this item.</p>`}</div>
-    <a class="btn ghost" href="${esc(it.search)}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin:12px 0">Search Amazon</a>
+  openSheet(`<div class="k">Price check</div><h3 id="sheetTitle">${esc(it.desc)}</h3>
+    <p class="vs-note" style="margin:0 0 8px">Logged as: <b>${esc(u)}</b>${it.code ? ` &middot; Sticker: <b>${esc(it.code)}</b>` : ""}${it.barcode ? ` &middot; Barcode: <b>${esc(it.barcode)}</b>` : ""} &middot; About $${(it.value || 0).toLocaleString()} as an estimate</p>
+    ${it.seen ? `<p class="small" style="margin:0 0 10px">Read from the photo before: ${esc(it.seen)}</p>` : ""}
+    <div class="pcpics">${it.photos ? Array.from({ length: it.photos }, (_, i) => `<button type="button" class="pcpic" data-pcph="${i}" aria-label="Make photo ${i + 1} bigger"><span>Loading photo...</span></button>`).join("") : `<p class="small">No photo on this item.</p>`}</div>
+    <div class="pclinks">${(it.links || []).map((l, i) => `<a class="btn${i ? " ghost" : ""}" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</div>
     <form class="vs" id="pcF" novalidate>
       <div class="vs-field"><span>Is it the exact same item?</span><small>Same brand, same name, same size or count. New, not used or renewed.</small>
         <div class="seg" role="group" aria-label="Is it the exact same item?"><button type="button" data-pcs="Yes" aria-pressed="false">Yes</button><button type="button" data-pcs="No" aria-pressed="false">No</button></div></div>
       <div id="pcYes" hidden>
         <label class="vs-field"><span>Lowest price for ${esc(one)}, new</span><small>In dollars, for the same amount as Logged as.</small><input type="text" inputmode="decimal" name="price" maxlength="10" autocomplete="off" placeholder="29.99"></label>
-        <label class="vs-field" style="margin-top:14px"><span>Link to that listing</span><small>Copy the link from the item page and paste it here.</small><input type="url" name="link" maxlength="500" autocomplete="off" placeholder="https://"></label>
+        <label class="vs-field" style="margin-top:14px"><span>Link to that listing</span><small>Copy the link from the item page, then tap Paste.</small>
+          <span class="pcpaste"><input type="url" name="link" maxlength="500" autocomplete="off" placeholder="https://">${navigator.clipboard && navigator.clipboard.readText ? `<button type="button" class="btn ghost" id="pcPaste">Paste</button>` : ""}</span></label>
       </div>
       <p class="vs-err" role="alert"></p>
       <button class="vs-btn" type="submit">Save and next</button>
     </form>
     <button class="btn ghost" type="button" id="pcSkipB" style="margin-top:10px">Skip for now</button>
     <p class="small" style="margin-top:12px">${esc(tally)}</p>`);
-  // Photos come one at a time from the server, so the item shows at once.
+  // Photos come one at a time from the server, so the item shows at once. Tap one to see it full width.
   for (let i = 0; i < it.photos; i++) {
-    run("pcPhoto", KEY, TOK, it.check, i).then(p => { const c = document.querySelector(`[data-pcph="${i}"]`); if (c) c.innerHTML = `<img alt="Photo ${i + 1} of ${esc(it.desc)}" src="data:${p.mime};base64,${p.b64}">`; },
+    run("pcPhoto", KEY, TOK, it.photoRow, i).then(p => { const c = document.querySelector(`[data-pcph="${i}"]`); if (c) c.innerHTML = `<img alt="Photo ${i + 1} of ${esc(it.desc)}" src="data:${p.mime};base64,${p.b64}">`; },
       () => { const c = document.querySelector(`[data-pcph="${i}"]`); if (c) c.innerHTML = "<span>This photo couldn't load.</span>"; });
   }
+  document.querySelectorAll("[data-pcph]").forEach(b => b.addEventListener("click", () => b.classList.toggle("big")));
   const f = $("pcF"), err = f.querySelector(".vs-err"), btn = f.querySelector(".vs-btn");
   let same = "", busy = false;
   f.querySelectorAll("[data-pcs]").forEach(b => b.addEventListener("click", () => {
@@ -4180,7 +4185,9 @@ async function openPriceCheck() {
     $("pcYes").hidden = same !== "Yes";
     if (same === "Yes") f.elements.price.focus();
   }));
-  $("pcSkipB").addEventListener("click", () => { pcSkip.push(it.check); openPriceCheck(); });
+  const pp = $("pcPaste");
+  if (pp) pp.addEventListener("click", async () => { try { const t = (await navigator.clipboard.readText()).trim(); const m = t.match(/https:\/\/\S+/); if (m) f.elements.link.value = m[0]; else err.textContent = "Copy the link from the item page first."; } catch (x) { err.textContent = "Paste it into the box instead."; } });
+  $("pcSkipB").addEventListener("click", () => { pcSkip.push(it.key); openPriceCheck(); });
   f.addEventListener("submit", async e => {
     e.preventDefault();
     if (busy) return;
@@ -4190,7 +4197,7 @@ async function openPriceCheck() {
     if (same === "Yes" && !/^https:\/\/\S+$/.test(link)) { err.textContent = "Paste the link to the listing. It starts with https://"; f.elements.link.focus(); return; }
     busy = true; btn.disabled = true; btn.textContent = "Saving...";
     try {
-      const s = await run("pcSave", KEY, TOK, it.check, it.desc, same, same === "Yes" ? price : "", same === "Yes" ? link : "");
+      const s = await run("pcSave", KEY, TOK, it.key, it.rows, same, same === "Yes" ? price : "", same === "Yes" ? link : "");
       if (s && s.ok) { toast(same === "Yes" ? `Saved. $${(s.docVal || 0).toLocaleString()} is now documented.` : "Saved. On to the next one."); openPriceCheck(); return; }
       err.textContent = (s && s.msg) || "That didn't save. Try again.";
     } catch (x) {
@@ -5691,7 +5698,7 @@ function vWireOrient(box) {
 /* Self-update: when a newer Hub is published, open pages switch to it on their own.
    It waits until nothing is saving and no task is open, so no tap or typing is lost. */
 (function () {
-  var BUILD = "20261215120000";
+  var BUILD = "20261215130000";
   function idle() {
     try {
       if (typeof wqRunning !== "undefined" && (wqRunning || (wq && wq.length))) return false;
